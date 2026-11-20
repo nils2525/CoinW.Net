@@ -96,19 +96,12 @@ var tickerSubscriptionResult = socketClient.SpotApi.SubscribeToTickerUpdatesAsyn
 
 For more examples and explanations, continue with the [CoinW.Net documentation](https://cryptoexchange.jkorf.dev/docs/exchange-clients?library=CoinW.Net) or browse the [compilable repository examples](https://github.com/JKorf/CoinW.Net/tree/main/Examples).
 
-## AI / LLM documentation
+## AI documentation
 
-CoinW.Net includes AI-oriented documentation and examples for code generation tools:
-
-|File|Purpose|
-|--|--|
-|[`AGENTS.md`](AGENTS.md)|Assistant skill with core CoinW.Net patterns, pitfalls, and examples|
-|[`llms.txt`](llms.txt)|Short LLM index with links to docs, examples, and critical usage rules|
-|[`llms-full.txt`](llms-full.txt)|Detailed LLM context with endpoint routing, code patterns, and anti-hallucination checks|
-|[`docs/ai-api-map.md`](docs/ai-api-map.md)|Table-style intent-to-method map for Spot, Futures, WebSocket, and SharedApis|
-|[`Examples/ai-friendly`](Examples/ai-friendly)|Compilable single-file examples for common REST, WebSocket, shared API, and error handling workflows|
-
-See [cryptoexchange-skills-hub](https://github.com/JKorf/cryptoexchange-skills-hub) for installable skills.
+- [Library skill](.claude/skills/coinw-net/SKILL.md): Consumer guidance and API references.
+- [Repository instructions](AGENTS.md): Development workflow and documentation ownership.
+- [llms.txt](llms.txt): Local documentation index.
+- [Complete examples](Examples/ai-friendly/): Programs compiled by the documentation test.
 
 ## Shared / unified API
 
@@ -231,6 +224,12 @@ Make a one time donation in a crypto currency of your choice. If you prefer to d
 Alternatively, sponsor me on Github using [Github Sponsors](https://github.com/sponsors/JKorf). 
 
 ## Release notes
+* Version 3.7.1 - 17 Nov 2026
+    * Fix CryptoExchange.Net reference version
+
+* Version 3.7.0 - 17 Nov 2026
+    * Updated CryptoExchange.Net to v13.3.0
+
 * Version 3.6.2 - 12 Oct 2026
     * Added PositionSide as required parameter for Shared API PlaceFuturesOrderAsync
     * Fixed Shared API GetFuturesOrderAsync logic
