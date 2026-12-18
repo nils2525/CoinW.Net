@@ -33,7 +33,7 @@ namespace CoinW.Net.Clients.FuturesApi
     /// </summary>
     internal partial class CoinWSocketClientFuturesApi : SocketApiClient<CoinWEnvironment, CoinWFuturesAuthenticationProvider, CoinWCredentials>, ICoinWSocketClientFuturesApi
     {
-        private readonly CoinWSocketClientFuturesSharedApi _sharedApi;
+        private readonly Lazy<CoinWSocketClientFuturesSharedApi> _sharedApi;
 
         #region constructor/destructor
 
@@ -44,7 +44,7 @@ namespace CoinW.Net.Clients.FuturesApi
             base(loggerFactory, CoinWExchange.Metadata.Id, options.Environment.SocketClientAddress!, options, options.FuturesOptions)
         {
             RateLimiter = CoinWExchange.RateLimiter.Socket;
-            _sharedApi = new CoinWSocketClientFuturesSharedApi(this);
+            _sharedApi = new(() => new CoinWSocketClientFuturesSharedApi(this));
 
             RegisterPeriodicQuery(
                 "ping",
@@ -93,11 +93,14 @@ namespace CoinW.Net.Clients.FuturesApi
         {
             var internalHandler = new Action<DateTime, string?, CoinWSocketResponse<CoinWFuturesOrderBook>>((receiveTime, originalData, data) =>
             {
+                UpdateTimeOffset(data.Data.Timestamp);
+
                 onMessage(
                     new DataEvent<CoinWFuturesOrderBook>(CoinWExchange.ExchangeName, data.Data, receiveTime, originalData)
                         .WithUpdateType(SocketUpdateType.Update)
                         .WithStreamId(data.Type)
                         .WithSymbol(data.Data.Symbol)
+                        .WithDataTimestamp(data.Data.Timestamp, GetTimeOffset())
                         .WithSequenceNumber(data.Time)
                     );
             });
@@ -303,9 +306,9 @@ namespace CoinW.Net.Clients.FuturesApi
         }
 
         /// <inheritdoc />
-        public ICoinWSocketClientFuturesApiShared SharedClient => _sharedApi;
+        public ICoinWSocketClientFuturesApiShared SharedClient => _sharedApi.Value;
         /// <inheritdoc />
-        public ICoinWSocketClientFuturesSharedApi SharedApi => _sharedApi;
+        public ICoinWSocketClientFuturesSharedApi SharedApi => _sharedApi.Value;
 
         /// <inheritdoc />
         public override string FormatSymbol(string baseAsset, string quoteAsset, TradingMode tradingMode, DateTime? deliverDate = null)
