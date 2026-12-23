@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace CoinW.Net.Objects.Sockets.Subscriptions
 {
@@ -70,11 +71,7 @@ namespace CoinW.Net.Objects.Sockets.Subscriptions
         /// <inheritdoc />
         public CallResult DoHandleMessage(SocketConnection connection, DateTime receiveTime, string? originalData, CoinWSocketResponse<string> message)
         {
-#pragma warning disable IL2026 // Members annotated with 'RequiresUnreferencedCodeAttribute' require dynamic access otherwise can break functionality when trimming application code
-#pragma warning disable IL3050 // Calling members annotated with 'RequiresDynamicCodeAttribute' may break functionality when AOT compiling.
-            var updateData = JsonSerializer.Deserialize<T>(message.Data, CoinWExchange._serializerContext)!;
-#pragma warning restore IL3050 // Calling members annotated with 'RequiresDynamicCodeAttribute' may break functionality when AOT compiling.
-#pragma warning restore IL2026 // Members annotated with 'RequiresUnreferencedCodeAttribute' require dynamic access otherwise can break functionality when trimming application code
+            var updateData = JsonSerializer.Deserialize<T>(message.Data, (JsonTypeInfo<T>)CoinWExchange._serializerContext.GetTypeInfo(typeof(T)))!;
             _handler.Invoke(receiveTime, originalData, updateData, message.Time);
             return CallResult.Ok();
         }
