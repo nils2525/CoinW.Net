@@ -43,7 +43,7 @@ namespace CoinW.Net.Clients.FuturesApi
         internal CoinWSocketClientFuturesApi(ILoggerFactory? loggerFactory, CoinWSocketOptions options) :
             base(loggerFactory, CoinWExchange.Metadata.Id, options.Environment.SocketClientAddress!, options, options.FuturesOptions)
         {
-            RateLimiter = CoinWExchange.RateLimiter.Socket;
+            RateLimiter = CoinWExchange.RateLimiter.FuturesSocket;
             _sharedApi = new(() => new CoinWSocketClientFuturesSharedApi(this));
 
             RegisterPeriodicQuery(
@@ -84,7 +84,7 @@ namespace CoinW.Net.Clients.FuturesApi
                     );
             });
 
-            var subscription = new CoinWFuturesSubscription<CoinWFuturesTickerUpdate>(_logger, "ticker_swap", symbol, symbol, null, internalHandler, false);
+            var subscription = new CoinWFuturesSubscription<CoinWFuturesTickerUpdate>(_logger, CoinWFuturesSocketChannel.Ticker, symbol, internalHandler);
             return await SubscribeAsync(BaseAddress.AppendPath("perpum"), subscription, ct).ConfigureAwait(false);
         }
 
@@ -105,7 +105,7 @@ namespace CoinW.Net.Clients.FuturesApi
                     );
             });
 
-            var subscription = new CoinWFuturesSubscription<CoinWFuturesOrderBook>(_logger, "depth", symbol, symbol, null, internalHandler, false);
+            var subscription = new CoinWFuturesSubscription<CoinWFuturesOrderBook>(_logger, CoinWFuturesSocketChannel.Depth, symbol, internalHandler);
             return await SubscribeAsync(BaseAddress.AppendPath("perpum"), subscription, ct).ConfigureAwait(false);
         }
 
@@ -126,7 +126,7 @@ namespace CoinW.Net.Clients.FuturesApi
                     );
             });
 
-            var subscription = new CoinWFuturesSubscription<CoinWFuturesTrade[]>(_logger, "fills", symbol, symbol, null, internalHandler, false);
+            var subscription = new CoinWFuturesSubscription<CoinWFuturesTrade[]>(_logger, CoinWFuturesSocketChannel.Trades, symbol, internalHandler);
             return await SubscribeAsync(BaseAddress.AppendPath("perpum"), subscription, ct).ConfigureAwait(false);
         }
 

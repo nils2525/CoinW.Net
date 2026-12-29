@@ -8,7 +8,7 @@ using CryptoExchange.Net.Sockets.Default.Routing;
 
 namespace CoinW.Net.Objects.Sockets
 {
-    internal class CoinWSpotQuery<T> : Query<T>
+    internal class CoinWSpotQuery<T> : Query<T> where T : CoinWSubscriptionResponse
     {
         public CoinWSpotQuery(CoinWSpotSocketRequest request, bool authenticated, int weight = 1) : base(request, authenticated, weight)
         {
@@ -19,7 +19,7 @@ namespace CoinW.Net.Objects.Sockets
 
         public CallResult<T> HandleMessage(SocketConnection connection, DateTime receiveTime, string? originalData, CoinWSocketResponse<T> message)
         {
-            return CallResult<T>.Ok(message.Data, originalData);
+            return CoinWSubscriptionResponse.GetResult(message.Data, CoinWErrors.SpotErrors, originalData);
         }
     }
 }

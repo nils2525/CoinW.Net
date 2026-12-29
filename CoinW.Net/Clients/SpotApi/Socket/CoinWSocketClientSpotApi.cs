@@ -47,7 +47,7 @@ namespace CoinW.Net.Clients.SpotApi
         internal CoinWSocketClientSpotApi(ILoggerFactory? loggerFactory, CoinWSocketOptions options) :
             base(loggerFactory, CoinWExchange.Metadata.Id, options.Environment.SocketClientAddress!, options, options.SpotOptions)
         {
-            RateLimiter = CoinWExchange.RateLimiter.Socket;
+            RateLimiter = CoinWExchange.RateLimiter.SpotSocket;
 
             _restClient = new CoinWRestClient(opts =>
             {

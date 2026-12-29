@@ -24,9 +24,16 @@ namespace CoinW.Net.Objects.Sockets.Subscriptions
 
 
         private readonly Action<DateTime, string?, CoinWSocketResponse<T>> _handler;
+        private readonly int _weight = 1;
         private string _topic;
         private string? _pairCode;
         private FuturesKlineIntervalStream? _interval;
+
+        public CoinWFuturesSubscription(ILogger logger, CoinWFuturesSocketChannel channel, string symbol, Action<DateTime, string?, CoinWSocketResponse<T>> handler)
+            : this(logger, channel.Name, symbol, symbol, null, handler, false)
+        {
+            _weight = channel.Weight;
+        }
 
         /// <summary>
         /// ctor
@@ -57,7 +64,7 @@ namespace CoinW.Net.Objects.Sockets.Subscriptions
                     PairCode = _pairCode,
                     Interval = _interval
                 }
-            }, false);
+            }, false, _weight);
         }
 
         /// <inheritdoc />
@@ -73,7 +80,7 @@ namespace CoinW.Net.Objects.Sockets.Subscriptions
                     PairCode = _pairCode,
                     Interval = _interval
                 }
-            }, false);
+            }, false, _weight);
         }
 
         /// <inheritdoc />

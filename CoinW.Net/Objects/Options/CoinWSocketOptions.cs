@@ -1,5 +1,6 @@
 using CryptoExchange.Net.Authentication;
 using CryptoExchange.Net.Objects.Options;
+using System;
 
 namespace CoinW.Net.Objects.Options
 {
@@ -14,6 +15,7 @@ namespace CoinW.Net.Objects.Options
         internal static CoinWSocketOptions Default { get; set; } = new CoinWSocketOptions()
         {
             Environment = CoinWEnvironment.Live,
+            ConnectDelayAfterRateLimited = TimeSpan.FromSeconds(5),
             SocketSubscriptionsCombineTarget = 10
         };
 
@@ -40,6 +42,7 @@ namespace CoinW.Net.Objects.Options
         internal CoinWSocketOptions Set(CoinWSocketOptions targetOptions)
         {
             targetOptions = base.Set<CoinWSocketOptions>(targetOptions);            
+            targetOptions.ConnectDelayAfterRateLimited = ConnectDelayAfterRateLimited;
             targetOptions.FuturesOptions = FuturesOptions.Set(targetOptions.FuturesOptions);
             targetOptions.SpotOptions = SpotOptions.Set(targetOptions.SpotOptions);
             return targetOptions;

@@ -6,9 +6,12 @@ using CryptoExchange.Net.RateLimiting;
 using System;
 using CryptoExchange.Net.SharedApis;
 using CoinW.Net.Converters;
+using CoinW.Net.Objects.Sockets;
 using CryptoExchange.Net.Converters.SystemTextJson;
 using CryptoExchange.Net.Converters;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace CoinW.Net
 {
@@ -136,37 +139,52 @@ namespace CoinW.Net
         /// </summary>
         protected virtual void Initialize()
         {
-            CoinW = new RateLimitGate("CoinW");
+            CoinW = new RateLimitGate(nameof(CoinW));
             CoinW.RateLimitTriggered += (x) => RateLimitTriggered?.Invoke(x);
             CoinW.RateLimitUpdated += (x) => RateLimitUpdated?.Invoke(x);
 
-            Futures = new RateLimitGate("Futures")
+            Futures = new RateLimitGate(nameof(Futures))
                 .AddGuard(new RateLimitGuard(RateLimitGuard.PerHost, new PathStartFilter("/v1/perpumPublic"), 30, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding))
                 .AddGuard(new RateLimitGuard(RateLimitGuard.PerApiKey, new PathStartFilter("/v1/perpum/"), 100, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
             Futures.RateLimitTriggered += (x) => RateLimitTriggered?.Invoke(x);
             Futures.RateLimitUpdated += (x) => RateLimitUpdated?.Invoke(x);
 
-            Spot = new RateLimitGate("Futures")
+            Spot = new RateLimitGate(nameof(Spot))
                 .AddGuard(new RateLimitGuard(RateLimitGuard.PerHost, [], 100, TimeSpan.FromSeconds(1), RateLimitWindowType.Sliding));
             Spot.RateLimitTriggered += (x) => RateLimitTriggered?.Invoke(x);
             Spot.RateLimitUpdated += (x) => RateLimitUpdated?.Invoke(x);
 
-            // Provisional aggregate pacing for subscriptions and heartbeats; CoinW's documented limits vary by channel.
-            Socket = new RateLimitGate("Socket")
-                .AddGuard(new RateLimitGuard(RateLimitGuard.PerHost, new LimitItemTypeFilter(RateLimitItemType.Connection), 1, TimeSpan.FromSeconds(1), RateLimitWindowType.Decay, decayPerTimeSpan: 1))
-                .AddGuard(new RateLimitGuard(RateLimitGuard.PerHost, new LimitItemTypeFilter(RateLimitItemType.Request), 3, TimeSpan.FromMilliseconds(100), RateLimitWindowType.Decay, decayPerTimeSpan: 3));
-            Socket.RateLimitTriggered += (x) => RateLimitTriggered?.Invoke(x);
-            Socket.RateLimitUpdated += (x) => RateLimitUpdated?.Invoke(x);
+            // Existing sockets need the gate reference before the first HTTP 429.
+            SpotSocket = new SocketRateLimitGate(nameof(SpotSocket));
+            SpotSocket.RateLimitTriggered += (x) => RateLimitTriggered?.Invoke(x);
+            SpotSocket.RateLimitUpdated += (x) => RateLimitUpdated?.Invoke(x);
+
+            FuturesSocket = new SocketRateLimitGate(nameof(FuturesSocket))
+                .AddGuard(new CoinWFuturesRateLimitGuard(CoinWFuturesSocketChannel.Ticker))
+                .AddGuard(new CoinWFuturesRateLimitGuard(CoinWFuturesSocketChannel.Depth))
+                .AddGuard(new CoinWFuturesRateLimitGuard(CoinWFuturesSocketChannel.Trades));
+            FuturesSocket.RateLimitTriggered += (x) => RateLimitTriggered?.Invoke(x);
+            FuturesSocket.RateLimitUpdated += (x) => RateLimitUpdated?.Invoke(x);
         }
 
 
         internal IRateLimitGate CoinW { get; private set; }
         internal IRateLimitGate Futures { get; private set; }
         internal IRateLimitGate Spot { get; private set; }
-        /// <summary>
-        /// Shared per-host connection and message limits for Spot and Futures sockets
-        /// </summary>
-        internal IRateLimitGate Socket { get; private set; }
+        internal IRateLimitGate SpotSocket { get; private set; }
+        internal IRateLimitGate FuturesSocket { get; private set; }
 
+        private sealed class SocketRateLimitGate : RateLimitGate, IRateLimitGate
+        {
+            public SocketRateLimitGate(string name) : base(name) { }
+
+            // CEN resets every guard when one socket disconnects. The cooldown and
+            // subscription windows belong to the whole market and must survive that reset.
+            Task IRateLimitGate.ResetAsync(RateLimitItemType type, RequestDefinition definition, string? apiKey,
+                string? keySuffix, int? amount, CancellationToken ct)
+                => definition.ConnectionId.HasValue
+                    ? Task.CompletedTask
+                    : base.ResetAsync(type, definition, apiKey, keySuffix, amount, ct);
+        }
     }
 }

@@ -8,18 +8,16 @@ using CryptoExchange.Net.Sockets.Default.Routing;
 
 namespace CoinW.Net.Objects.Sockets
 {
-    internal class CoinWFuturesQuery<T> : Query<T>
+    internal class CoinWFuturesQuery<T> : Query<T> where T : CoinWSubscriptionResponse
     {
         public CoinWFuturesQuery(CoinWFuturesSocketRequest request, bool authenticated, int weight = 1) : base(request, authenticated, weight)
         {
-            var topic = $"{request.Parameters.Type}{(request.Parameters.PairCode == null ? "" : ("-" + request.Parameters.PairCode.ToLowerInvariant()))}{(request.Parameters.Interval == null ? "" : ("-" + EnumConverter.GetString(request.Parameters.Interval)))}";
-            
             MessageRouter = MessageRouter.CreateForQuery<CoinWSocketResponse<T>, T>("SubResponse", request.Parameters.Type + request.Parameters.PairCode?.ToLowerInvariant() + EnumConverter.GetString(request.Parameters.Interval), HandleMessage);
         }
 
         public CallResult<T> HandleMessage(SocketConnection connection, DateTime receiveTime, string? originalData, CoinWSocketResponse<T> message)
         {
-            return CallResult<T>.Ok(message.Data, originalData);
+            return CoinWSubscriptionResponse.GetResult(message.Data, CoinWErrors.FuturesErrors, originalData);
         }
     }
 }
