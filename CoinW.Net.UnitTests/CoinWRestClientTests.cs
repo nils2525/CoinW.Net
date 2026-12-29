@@ -1,13 +1,12 @@
 using CoinW.Net.Clients;
-using CryptoExchange.Net.Authentication;
 using CryptoExchange.Net.Clients;
-using CryptoExchange.Net.Converters.SystemTextJson;
-using CryptoExchange.Net.Interfaces.Clients;
 using CryptoExchange.Net.Objects;
 using CryptoExchange.Net.Testing;
 using NUnit.Framework;
-using System.Collections.Generic;
+using System;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace CoinW.Net.UnitTests
 {
@@ -15,27 +14,34 @@ namespace CoinW.Net.UnitTests
     public class CoinWRestClientTests
     {
         [Test]
-        public void CheckSignatureExample1()
+        public void SpotSignatureIncludesCommandAndRefreshesNonce()
         {
-            var authProvider = new CoinWSpotAuthenticationProvider(new CoinWCredentials("XXX", "XXX"));
-            var client = (RestApiClient)new CoinWRestClient().SpotApi;
+            using var client = new CoinWRestClient();
+            var provider = new CoinWSpotAuthenticationProvider(new CoinWCredentials("key", "secret"));
+            var parameters = new Parameters(CoinWExchange._parameterSerializationSettings)
+            {
+                { "symbol", "BTC,ETH" },
+                { "command", "returnDepositsWithdrawals" }
+            };
+            var request = new RestRequestConfiguration(
+                new RequestDefinition("https://api.coinw.com", "/api/v1/private", HttpMethod.Post) { Authenticated = true },
+                parameters, null, null, HttpMethodParameterPosition.InUri, RequestBodyFormat.Json);
 
-            CryptoExchange.Net.Testing.TestHelpers.CheckSignature(
-                client,
-                authProvider,
-                HttpMethod.Post,
-                "/api/v3/order",
-                (uriParams, bodyParams, headers) =>
-                {
-                    return uriParams["sign"].ToString();
-                },
-                "AD26D501953EC615636AC668146268B4",
-                new Parameters(CoinWExchange._parameterSerializationSettings)
-                {
-                    { "symbol", "LTCBTC" },
-                },
-                DateTimeConverter.ParseFromDouble(1499827320559),
-                false);
+            var previousNonce = string.Empty;
+            for (var i = 0; i < 2; i++)
+            {
+                provider.ProcessRequest((RestApiClient)client.SpotApi, request);
+                var nonce = parameters["nonce"].ToString();
+                Assert.That(Guid.TryParse(nonce, out _), Is.True);
+                Assert.That(nonce, Is.Not.EqualTo(previousNonce));
+                Assert.That(parameters["timestamp"].ToString(), Does.Match("^[0-9]{13}$"));
+                Assert.That(parameters["api_key"], Is.EqualTo("key"));
+                var payload = $"api_key=key&command=returnDepositsWithdrawals&nonce={nonce}&symbol=BTC,ETH&timestamp={parameters["timestamp"]}";
+                var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes("secret"), Encoding.UTF8.GetBytes(payload));
+                Assert.That(parameters["sign"], Is.EqualTo(Convert.ToHexString(expected)));
+                Assert.That(request.GetQueryString(), Does.Contain("symbol=BTC%2CETH"));
+                previousNonce = nonce;
+            }
         }
 
         [Test]

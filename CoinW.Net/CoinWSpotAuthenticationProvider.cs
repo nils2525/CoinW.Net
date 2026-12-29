@@ -5,8 +5,8 @@ using CryptoExchange.Net.Clients;
 using CryptoExchange.Net.Objects;
 using CryptoExchange.Net.Sockets;
 using CryptoExchange.Net.Sockets.Default;
+using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace CoinW.Net
 {
@@ -22,18 +22,15 @@ namespace CoinW.Net
                 return;
 
             request.QueryParameters ??= new Parameters(CoinWExchange._parameterSerializationSettings);
-            request.QueryParameters.Add("api_key", Credential.Key);
-            var signParameters = request.QueryParameters.Where(x => x.Key != "command" && x.Key != "sign").OrderBy(x => x.Key).ToDictionary(x => x.Key, x => x.Value);
-            var queryString = signParameters.CreateParamString(false, request.ArraySerialization);
-            var signParams = (queryString + "&secret_key=" + Credential.Secret).TrimStart('&');
+            request.QueryParameters["api_key"] = Credential.Key;
+            request.QueryParameters["timestamp"] = GetMillisecondTimestamp(apiClient, false);
+            request.QueryParameters["nonce"] = Guid.NewGuid().ToString();
 
-            var sign = SignMD5(signParams, SignOutputType.Hex).ToUpperInvariant();
-            request.QueryParameters["sign"] = sign;
-
-            if (request.QueryParameters.TryGetValue("command", out var command))
-                request.SetQueryString($"command={command}&{queryString}&sign={sign}");
-            else
-                request.SetQueryString($"{queryString}&sign={sign}");
+            // Sign the unescaped values, including command, before the client URL-encodes the query.
+            var parameters = new SortedDictionary<string, object>(request.QueryParameters, StringComparer.Ordinal);
+            parameters.Remove("sign");
+            var payload = parameters.CreateParamString(false, request.ArraySerialization);
+            request.QueryParameters["sign"] = SignHMACSHA256(payload, SignOutputType.Hex).ToUpperInvariant();
         }
 
         public override Query? GetAuthenticationQuery(SocketApiClient apiClient, SocketConnection connection, Dictionary<string, object?>? context = null)
